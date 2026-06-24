@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>어업생산량 현황 대시보드</title>
+  <style>
+    :root {
+      --blue-900: #06345f;
+      --blue-800: #08477f;
+      --blue-700: #0b5ea8;
+      --blue-100: #e8f3fb;
+      --line: #d7e2ea;
+      --text: #1f2a37;
+      --muted: #5f6f7d;
+      --surface: #ffffff;
+      --soft: #f5f8fb;
+      --focus: #0b74d1;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(180deg, var(--blue-900) 0, var(--blue-800) 230px, #f3f7fb 230px);
+      color: var(--text);
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", Arial, sans-serif;
+      letter-spacing: 0;
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    .page {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 44px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      color: #ffffff;
+      margin-bottom: 24px;
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.25;
+      font-weight: 700;
+    }
+
+    .period {
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      padding: 7px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      background: rgba(255, 255, 255, 0.12);
+      font-size: 14px;
+      white-space: nowrap;
+    }
+
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 0 12px 30px rgba(6, 52, 95, 0.08);
+      margin-bottom: 18px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 20px 0;
+    }
+
+    .section-header h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .section-body {
+      padding: 18px 20px 20px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .metric {
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--blue-700);
+      border-radius: 8px;
+      padding: 14px;
+      background: var(--soft);
+    }
+
+    .metric-label {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.35;
+      margin-bottom: 8px;
+    }
+
+    .metric-value {
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--blue-900);
+    }
+
+    .metric-sub {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 10px 14px;
+      color: var(--text);
+    }
+
+    .field {
+      display: grid;
+      gap: 5px;
+    }
+
+    .field label {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .field select {
+      min-width: 112px;
+      height: 36px;
+      border: 1px solid #b9c9d6;
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--text);
+      padding: 0 10px;
+    }
+
+    .field select:focus,
+    .sort-button:focus {
+      outline: 3px solid rgba(11, 116, 209, 0.22);
+      border-color: var(--focus);
+    }
+
+    .sort-button {
+      height: 36px;
+      border: 1px solid var(--blue-700);
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--blue-800);
+      padding: 0 12px;
+      cursor: pointer;
+    }
+
+    .sort-button:hover {
+      background: var(--blue-100);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      min-width: 820px;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th,
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th {
+      background: #eef5fb;
+      color: #163b5c;
+      font-weight: 700;
+    }
+
+    th:first-child,
+    td:first-child {
+      text-align: center;
+    }
+
+    tbody tr:nth-child(even) {
+      background: #fafcfe;
+    }
+
+    tfoot td {
+      background: #f0f4f8;
+      font-weight: 700;
+      border-bottom: 0;
+    }
+
+    .chart-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
+      gap: 18px;
+    }
+
+    .chart-panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      min-width: 0;
+      background: #ffffff;
+    }
+
+    .chart-title {
+      margin: 0 0 12px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #18364f;
+    }
+
+    .line-chart {
+      width: 100%;
+      height: 330px;
+      display: block;
+    }
+
+    .pie-layout {
+      display: grid;
+      grid-template-columns: minmax(190px, 230px) minmax(150px, 1fr);
+      align-items: center;
+      gap: 16px;
+    }
+
+    .pie-chart {
+      width: 100%;
+      aspect-ratio: 1;
+      display: block;
+    }
+
+    .legend {
+      display: grid;
+      gap: 9px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 13px;
+    }
+
+    .legend li {
+      display: grid;
+      grid-template-columns: 12px 1fr auto;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
+
+    .note {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 920px) {
+      .summary-grid,
+      .chart-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .chart-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 680px) {
+      body {
+        background: linear-gradient(180deg, var(--blue-900) 0, var(--blue-800) 260px, #f3f7fb 260px);
+      }
+
+      .page {
+        width: min(100% - 20px, 1180px);
+        padding-top: 20px;
+      }
+
+      .topbar {
+        display: grid;
+        align-items: start;
+      }
+
+      .topbar h1 {
+        font-size: 23px;
+      }
+
+      .section-header {
+        display: grid;
+      }
+
+      .summary-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .metric-value {
+        font-size: 22px;
+      }
+
+      .controls {
+        align-items: stretch;
+      }
+
+      .field,
+      .sort-button {
+        width: 100%;
+      }
+
+      .field select {
+        width: 100%;
+      }
+
+      .line-chart {
+        height: 270px;
+      }
+
+      .pie-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div>
+        <h1>어업생산량 현황 대시보드</h1>
+      </div>
+      <div class="period">데이터기간 2001~2013년</div>
+    </header>
+
+    <section class="section" aria-labelledby="summary-title">
+      <div class="section-header">
+        <h2 id="summary-title">요약카드</h2>
+      </div>
+      <div class="section-body">
+        <div class="summary-grid" id="summaryCards"></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="table-title">
+      <div class="section-header">
+        <h2 id="table-title">데이터표</h2>
+        <div class="controls" aria-label="데이터 필터">
+          <div class="field">
+            <label for="startYear">시작 연도</label>
+            <select id="startYear"></select>
+          </div>
+          <div class="field">
+            <label for="endYear">종료 연도</label>
+            <select id="endYear"></select>
+          </div>
+          <button class="sort-button" id="sortButton" type="button">연도 내림차순</button>
+        </div>
+      </div>
+      <div class="section-body">
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">연도별 어업생산량 현황</caption>
+            <thead>
+              <tr>
+                <th scope="col">연도</th>
+                <th scope="col">계</th>
+                <th scope="col">어류</th>
+                <th scope="col">패류</th>
+                <th scope="col">갑각류</th>
+                <th scope="col">연체동물</th>
+                <th scope="col">기타수산동물</th>
+                <th scope="col">해조류</th>
+              </tr>
+            </thead>
+            <tbody id="dataRows"></tbody>
+            <tfoot id="totalRow"></tfoot>
+          </table>
+        </div>
+        <p class="note">단위: 천M/T. 계와 품종별 합계는 원자료의 반올림 단위 차이로 일부 연도에서 ±1 범위의 차이가 있을 수 있습니다.</p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="chart-title">
+      <div class="section-header">
+        <h2 id="chart-title">시각화</h2>
+      </div>
+      <div class="section-body">
+        <div class="chart-grid">
+          <div class="chart-panel">
+            <h3 class="chart-title">연도별 총 생산량 추이</h3>
+            <canvas class="line-chart" id="lineChart" aria-label="연도별 총 생산량 추이 선 그래프"></canvas>
+          </div>
+          <div class="chart-panel">
+            <h3 class="chart-title">품종별 생산량 합계</h3>
+            <div class="pie-layout">
+              <canvas class="pie-chart" id="pieChart" aria-label="품종별 생산량 합계 파이 차트"></canvas>
+              <ul class="legend" id="pieLegend"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const rows = [
+      { year: 2001, total: 2665, fish: 1467, shellfish: 283, crustacean: 74, mollusk: 413, other: 39, seaweed: 388 },
+      { year: 2002, total: 2476, fish: 1202, shellfish: 272, crustacean: 72, mollusk: 394, other: 27, seaweed: 508 },
+      { year: 2003, total: 2487, fish: 1144, shellfish: 403, crustacean: 89, mollusk: 379, other: 15, seaweed: 457 },
+      { year: 2004, total: 2519, fish: 1157, shellfish: 410, crustacean: 85, mollusk: 306, other: 15, seaweed: 546 },
+      { year: 2005, total: 2714, fish: 1265, shellfish: 409, crustacean: 92, mollusk: 295, other: 16, seaweed: 636 },
+      { year: 2006, total: 3032, fish: 1261, shellfish: 474, crustacean: 110, mollusk: 392, other: 17, seaweed: 778 },
+      { year: 2007, total: 3275, fish: 1330, shellfish: 555, crustacean: 124, mollusk: 432, other: 23, seaweed: 811 },
+      { year: 2008, total: 3361, fish: 1448, shellfish: 428, crustacean: 126, mollusk: 402, other: 23, seaweed: 935 },
+      { year: 2009, total: 3182, fish: 1425, shellfish: 420, crustacean: 132, mollusk: 312, other: 24, seaweed: 870 },
+      { year: 2010, total: 3111, fish: 1331, shellfish: 440, crustacean: 147, mollusk: 256, other: 22, seaweed: 915 },
+      { year: 2011, total: 3256, fish: 1356, shellfish: 467, crustacean: 130, mollusk: 269, other: 28, seaweed: 1007 },
+      { year: 2012, total: 3183, fish: 1268, shellfish: 433, crustacean: 135, mollusk: 293, other: 23, seaweed: 1032 },
+      { year: 2013, total: 3135, fish: 1195, shellfish: 346, crustacean: 149, mollusk: 282, other: 23, seaweed: 1140 }
+    ];
+
+    const columns = [
+      ["year", "연도"],
+      ["total", "계"],
+      ["fish", "어류"],
+      ["shellfish", "패류"],
+      ["crustacean", "갑각류"],
+      ["mollusk", "연체동물"],
+      ["other", "기타수산동물"],
+      ["seaweed", "해조류"]
+    ];
+
+    const categoryColumns = columns.slice(2);
+    const categoryColors = {
+      fish: "#1f77b4",
+      shellfish: "#2ca02c",
+      crustacean: "#ff7f0e",
+      mollusk: "#9467bd",
+      other: "#8c564b",
+      seaweed: "#17becf"
+    };
+
+    let sortDirection = "asc";
+
+    const numberFormat = new Intl.NumberFormat("ko-KR");
+    const startYearSelect = document.getElementById("startYear");
+    const endYearSelect = document.getElementById("endYear");
+    const sortButton = document.getElementById("sortButton");
+    const dataRows = document.getElementById("dataRows");
+    const totalRow = document.getElementById("totalRow");
+    const summaryCards = document.getElementById("summaryCards");
+    const pieLegend = document.getElementById("pieLegend");
+
+    function sum(data, key) {
+      return data.reduce((acc, item) => acc + item[key], 0);
+    }
+
+    function formatNumber(value) {
+      return numberFormat.format(value);
+    }
+
+    function getFilteredRows() {
+      const start = Number(startYearSelect.value);
+      const end = Number(endYearSelect.value);
+      const min = Math.min(start, end);
+      const max = Math.max(start, end);
+      return rows
+        .filter((row) => row.year >= min && row.year <= max)
+        .sort((a, b) => sortDirection === "asc" ? a.year - b.year : b.year - a.year);
+    }
+
+    function fillYearOptions() {
+      const years = rows.map((row) => row.year);
+      years.forEach((year) => {
+        startYearSelect.add(new Option(`${year}년`, year));
+        endYearSelect.add(new Option(`${year}년`, year));
+      });
+      startYearSelect.value = Math.min(...years);
+      endYearSelect.value = Math.max(...years);
+    }
+
+    function renderSummary(data) {
+      const totalProduction = sum(data, "total");
+      const peak = data.reduce((best, row) => row.total > best.total ? row : best, data[0]);
+      const categorySums = categoryColumns.map(([key, label]) => ({ key, label, value: sum(data, key) }));
+      const topCategory = categorySums.reduce((best, item) => item.value > best.value ? item : best, categorySums[0]);
+      const avg = Math.round(totalProduction / data.length);
+
+      const metrics = [
+        { label: "선택 기간 총 생산량", value: `${formatNumber(totalProduction)}`, sub: "천M/T" },
+        { label: "연평균 총 생산량", value: `${formatNumber(avg)}`, sub: "천M/T" },
+        { label: "최대 생산 연도", value: `${peak.year}년`, sub: `${formatNumber(peak.total)}천M/T` },
+        { label: "누적 1위 품종", value: topCategory.label, sub: `${formatNumber(topCategory.value)}천M/T` }
+      ];
+
+      summaryCards.innerHTML = metrics.map((metric) => `
+        <article class="metric">
+          <div class="metric-label">${metric.label}</div>
+          <div class="metric-value">${metric.value}</div>
+          <div class="metric-sub">${metric.sub}</div>
+        </article>
+      `).join("");
+    }
+
+    function renderTable(data) {
+      dataRows.innerHTML = data.map((row) => `
+        <tr>
+          ${columns.map(([key]) => `<td>${key === "year" ? `${row[key]}` : formatNumber(row[key])}</td>`).join("")}
+        </tr>
+      `).join("");
+
+      totalRow.innerHTML = `
+        <tr>
+          <td>합계</td>
+          ${columns.slice(1).map(([key]) => `<td>${formatNumber(sum(data, key))}</td>`).join("")}
+        </tr>
+      `;
+    }
+
+    function setupCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.round(rect.width * ratio));
+      canvas.height = Math.max(1, Math.round(rect.height * ratio));
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      return { ctx, width: rect.width, height: rect.height };
+    }
+
+    function drawLineChart(data) {
+      const canvas = document.getElementById("lineChart");
+      const { ctx, width, height } = setupCanvas(canvas);
+      ctx.clearRect(0, 0, width, height);
+
+      const margin = { top: 18, right: 24, bottom: 42, left: 58 };
+      const plotWidth = width - margin.left - margin.right;
+      const plotHeight = height - margin.top - margin.bottom;
+      const totals = data.map((row) => row.total);
+      const minValue = Math.floor((Math.min(...totals) - 80) / 100) * 100;
+      const maxValue = Math.ceil((Math.max(...totals) + 80) / 100) * 100;
+      const x = (index) => margin.left + (data.length === 1 ? plotWidth / 2 : index * plotWidth / (data.length - 1));
+      const y = (value) => margin.top + (maxValue - value) * plotHeight / (maxValue - minValue);
+
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "#d8e3ec";
+      ctx.fillStyle = "#5f6f7d";
+      ctx.font = "12px Malgun Gothic, Arial";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+
+      for (let i = 0; i <= 4; i += 1) {
+        const value = minValue + (maxValue - minValue) * i / 4;
+        const lineY = y(value);
+        ctx.beginPath();
+        ctx.moveTo(margin.left, lineY);
+        ctx.lineTo(width - margin.right, lineY);
+        ctx.stroke();
+        ctx.fillText(formatNumber(Math.round(value)), margin.left - 8, lineY);
+      }
+
+      ctx.strokeStyle = "#8093a3";
+      ctx.beginPath();
+      ctx.moveTo(margin.left, margin.top);
+      ctx.lineTo(margin.left, height - margin.bottom);
+      ctx.lineTo(width - margin.right, height - margin.bottom);
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      data.forEach((row, index) => {
+        if (data.length <= 7 || index % 2 === 0 || index === data.length - 1) {
+          ctx.fillText(String(row.year), x(index), height - margin.bottom + 12);
+        }
+      });
+
+      ctx.strokeStyle = "#0b5ea8";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      data.forEach((row, index) => {
+        const px = x(index);
+        const py = y(row.total);
+        if (index === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+
+      data.forEach((row, index) => {
+        const px = x(index);
+        const py = y(row.total);
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#0b5ea8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(px, py, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+    }
+
+    function drawPieChart(data) {
+      const canvas = document.getElementById("pieChart");
+      const { ctx, width, height } = setupCanvas(canvas);
+      ctx.clearRect(0, 0, width, height);
+
+      const values = categoryColumns.map(([key, label]) => ({ key, label, value: sum(data, key) }));
+      const total = values.reduce((acc, item) => acc + item.value, 0);
+      const radius = Math.min(width, height) / 2 - 8;
+      const centerX = width / 2;
+      const centerY = height / 2;
+      let startAngle = -Math.PI / 2;
+
+      values.forEach((item) => {
+        const angle = item.value / total * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.arc(centerX, centerY, radius, startAngle, startAngle + angle);
+        ctx.closePath();
+        ctx.fillStyle = categoryColors[item.key];
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        startAngle += angle;
+      });
+
+      pieLegend.innerHTML = values
+        .sort((a, b) => b.value - a.value)
+        .map((item) => {
+          const pct = total ? (item.value / total * 100).toFixed(1) : "0.0";
+          return `
+            <li>
+              <span class="swatch" style="background:${categoryColors[item.key]}"></span>
+              <span>${item.label}</span>
+              <strong>${pct}%</strong>
+            </li>
+          `;
+        }).join("");
+    }
+
+    function render() {
+      const data = getFilteredRows();
+      renderSummary(data);
+      renderTable(data);
+      drawLineChart(data);
+      drawPieChart(data);
+    }
+
+    startYearSelect.addEventListener("change", render);
+    endYearSelect.addEventListener("change", render);
+    sortButton.addEventListener("click", () => {
+      sortDirection = sortDirection === "asc" ? "desc" : "asc";
+      sortButton.textContent = sortDirection === "asc" ? "연도 내림차순" : "연도 오름차순";
+      render();
+    });
+    window.addEventListener("resize", render);
+
+    fillYearOptions();
+    render();
+  </script>
+</body>
+</html>
